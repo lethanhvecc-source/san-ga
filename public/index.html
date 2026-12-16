@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GA Scanner - skin.club</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1c2230;--mut:#667085;--line:#e3e6ec;--pri:#2457e6;--pri-ink:#fff;--ok:#12805c;--bad:#c0392b;--warn:#b45309}
+@media (prefers-color-scheme:dark){:root{--bg:#12151c;--card:#1b2030;--ink:#e8ebf3;--mut:#9aa3b5;--line:#2b3347;--pri:#6b8cff;--pri-ink:#0d1220;--ok:#4cc9a0;--bad:#ff7b6b;--warn:#f0b35a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input[type=text],input[type=password],textarea{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:8px 10px;font:inherit;min-width:0}
+textarea{width:100%;min-height:200px}
+button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer}
+button:hover{border-color:var(--pri)}
+button.pri{background:var(--pri);color:var(--pri-ink);border-color:var(--pri)}
+button:disabled{opacity:.5;cursor:default}
+.bar{height:8px;background:var(--line);border-radius:6px;overflow:hidden;margin:10px 0 6px}
+.bar>i{display:block;height:100%;width:0;background:var(--pri);transition:width .15s}
+.mut{color:var(--mut)}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:760px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+td.t{white-space:normal;min-width:180px}
+th{font-size:12px;color:var(--mut);font-weight:600;position:sticky;top:0;background:var(--card)}
+a{color:var(--pri)}
+.rem{font-variant-numeric:tabular-nums;font-weight:600}
+.rem.end{color:var(--bad)}
+.rem.soon{color:var(--warn)}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:16px;width:min(720px,94vw);max-height:90vh}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dl{max-height:48vh;overflow:auto;border:1px solid var(--line);border-radius:8px;margin:10px 0}
+.dl table{min-width:0}
+.tag{font-size:11px;padding:1px 6px;border-radius:10px;border:1px solid var(--line);color:var(--mut)}
+.bad{color:var(--bad)}.good{color:var(--ok)}
+.empty{padding:22px;text-align:center;color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>GA Scanner - skin.club</h1>
+
+  <div class="card">
+    <div class="row">
+      <label for="sfx">Hậu tố sau dấu /</label>
+      <input id="sfx" type="text" value="011226" placeholder="011226 021226" size="26" autocomplete="off">
+      <button id="go" class="pri">Quét</button>
+      <button id="stop" disabled>Dừng</button>
+      <span style="flex:1"></span>
+      <button id="upd">Cập nhật domain</button>
+      <button id="lst">Danh sách domain (<span id="cnt">0</span>)</button>
+      <button id="set">Cài đặt</button>
+    </div>
+    <div class="bar"><i id="pb"></i></div>
+    <div class="mut" id="st">Sẵn sàng. Nhập hậu tố rồi bấm Quét.</div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="margin-bottom:8px">
+      <button id="cp">Copy tất cả link</button>
+      <button id="csv">Lưu CSV</button>
+      <span class="mut" id="sum"></span>
+    </div>
+    <div class="tw">
+      <table>
+        <thead><tr><th>Hậu tố</th><th>Domain</th><th>Link</th><th>Còn lại (Time to completion)</th><th>Vé còn lại</th><th>Kết thúc (giờ VN)</th><th>Tiêu đề trang</th></tr></thead>
+        <tbody id="tb"></tbody>
+      </table>
+    </div>
+    <div class="empty" id="empty">Chưa có kết quả.</div>
+  </div>
+</div>
+
+<dialog id="dMan">
+  <div class="row"><strong>Danh sách domain đang quét</strong><span style="flex:1"></span><button id="mClose">Đóng</button></div>
+  <div class="mut" id="mInfo" style="margin:6px 0"></div>
+  <div class="row"><input id="mFlt" type="text" placeholder="Lọc theo tên" size="22">
+    <button id="mDel">Xóa mục đã chọn</button>
+    <button id="mDup">Dọn trùng &amp; tên sai</button>
+    <button id="mDns">Kiểm tra tồn tại (DNS)</button>
+    <button id="mSel">Chọn domain không tồn tại</button>
+    <button id="mRes">Khôi phục domain đã xóa</button>
+    <button id="mPaste">Dán domain từ Censys...</button></div>
+  <div class="dl"><table><thead><tr><th><input type="checkbox" id="mAll"></th><th>#</th><th>Domain</th><th>Nguồn</th><th>DNS</th></tr></thead><tbody id="mTb"></tbody></table></div>
+</dialog>
+
+<dialog id="dPaste">
+  <strong>Dán nội dung trang Censys (Ctrl+A, Ctrl+C trên trang rồi dán vào đây)</strong>
+  <textarea id="pTxt" style="margin-top:8px"></textarea>
+  <div class="row" style="margin-top:8px"><button id="pOk" class="pri">Lọc &amp; thêm domain .club</button><button id="pCancel">Hủy</button></div>
+</dialog>
+
+<dialog id="dSet">
+  <strong>Cài đặt</strong>
+  <div style="margin:10px 0" class="row"><label for="sKey" style="width:150px">Khóa truy cập</label><input id="sKey" type="password" size="28" placeholder="(để trống nếu server không đặt ACCESS_KEY)"></div>
+  <div style="margin:10px 0" class="row"><label for="sIp" style="width:150px">IP tra domain</label><input id="sIp" type="text" size="20"></div>
+  <div style="margin:10px 0" class="row"><label><input id="sAuto" type="checkbox"> Tự cập nhật domain khi mở trang</label></div>
+  <div class="mut" id="sUse" style="margin:10px 0"></div>
+  <div class="mut">Token 2ip.io được đặt ở phía server (biến môi trường TWOIP_TOKEN), không lưu trong trình duyệt. Số lượt ở trên chỉ đếm các lần trang này gọi.</div>
+  <div class="row" style="margin-top:10px"><button id="sOk" class="pri">Lưu</button><button id="sCancel">Đóng</button><a href="https://2ip.io/api-usage/" target="_blank" rel="noopener">Xem số dư chính xác trên 2ip.io</a></div>
+</dialog>
+
+<dialog id="dNew">
+  <strong id="nTitle"></strong>
+  <div class="dl" style="padding:8px;white-space:pre-wrap" id="nBody"></div>
+  <button id="nOk" class="pri">OK</button>
+</dialog>
+
+<script>
+const BUILTIN = ["kassadcs2", "thepeacemaker", "theunspeakable", "zelicon", "horcus", "jonvlogs", "saragalovic", "softwilly", "themichel", "joinskin", "adilswrld", "anomaly", "austincs", "barisg", "bigpuffer", "blackcs", "blarg", "bomman", "brunocs2", "bystaxx", "c0ker", "coconutb", "deni", "devnguyen", "drewcs2", "drewunboxing", "elfanta", "eryctriceps", "franzj", "garmour", "gattouze", "guizzi", "h0nda", "haix", "hexawi", "holmeso", "iamchedid", "imantado", "imorr", "inotorious", "itsvoo", "jcorko", "joaco", "joispoi", "jonsandman", "karrigan", "kryoz", "lekoen", "lionheartzcs", "lousybucket", "lukinhas", "maherco", "mattcs", "mcnasty", "monkdl", "mrtweeday", "nadeking", "naoww", "neok", "nerdzito", "nestazzz", "oalexcs", "paulinho", "peereira", "pigzadaxd", "pinkdrive", "pokersc", "remvalorant", "rickyworld", "samz", "savagecs", "shynw", "skinwin", "solobean", "srzrox", "swagger", "tarifa", "tck10", "theash", "theasylum", "thedavos", "thedona", "thedooo", "theesa", "thefreakazoid", "thelucas", "thenano", "thepython", "theromans", "thesnake", "thesparkles", "thetaco", "thetrippy", "thevini", "thewindoh", "todocs2", "togsfps", "tooyumi", "tuitenbo", "valgang", "viruzz", "vitokng", "wafflecs", "wtcn", "yinger", "zerrgy", "znorux"];
+const QUOTA = 10000;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* ---------- lưu trữ (localStorage, riêng từng trình duyệt) ---------- */
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+};
+let extras = LS.get("ga_extras", []);
+let removed = LS.get("ga_removed", []);
+let settings = Object.assign({ key: "", ip: "72.61.191.240", auto: false }, LS.get("ga_settings", {}));
+const month = () => new Date().toISOString().slice(0, 7);
+function usage() { const u = LS.get("ga_usage", null); return u && u.m === month() ? u.n : 0; }
+function addUsage(n) { LS.set("ga_usage", { m: month(), n: usage() + n }); }
+
+/* ---------- danh sách domain ---------- */
+function clean(s) {
+  s = String(s).trim().toLowerCase().replace(/^https?:\/\//, "").split("/")[0];
+  if (s.startsWith("www.")) s = s.slice(4);
+  if (s.endsWith(".club")) s = s.slice(0, -5);
+  return s;
+}
+const valid = (n) => /^[a-z0-9][a-z0-9-]{0,62}$/.test(n);
+function allDomains() {
+  const rm = new Set(removed), seen = new Set(), out = [];
+  for (const raw of BUILTIN.concat(extras)) {
+    const n = clean(raw);
+    if (valid(n) && !rm.has(n) && !seen.has(n)) { seen.add(n); out.push(n); }
+  }
+  return out;
+}
+const saveLists = () => { LS.set("ga_extras", extras); LS.set("ga_removed", removed); refreshCount(); };
+function refreshCount() { $("cnt").textContent = allDomains().length; }
+
+/* ---------- gọi API (Netlify Functions) ---------- */
+async function api(path, params, signal) {
+  const r = await fetch("/api/" + path + "?" + new URLSearchParams(params), { headers: { "x-key": settings.key || "" }, signal });
+  if (r.status === 401) throw new Error("Sai khóa truy cập (mở Cài đặt để nhập)");
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.json();
+}
+
+/* ---------- quét ---------- */
+let rows = [], ctl = null, scanning = false;
+const setStatus = (t) => { $("st").textContent = t; };
+
+function fmtRemain(r) {
+  if (r.end == null) return "?";
+  const t = r.end - (Date.now() + r.skew);
+  if (t <= 0) return "ĐÃ KẾT THÚC";
+  const s = Math.floor(t / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+  return (r.approx ? "~" : "") + h + "H " + String(m).padStart(2, "0") + "M " + String(x).padStart(2, "0") + "S";
+}
+function endVn(r) {
+  if (r.end == null) return "";
+  const d = new Date(r.end + 7 * 3600e3), p = (n) => String(n).padStart(2, "0");
+  return p(d.getUTCDate()) + "/" + p(d.getUTCMonth() + 1) + "/" + d.getUTCFullYear() + " " + p(d.getUTCHours()) + ":" + p(d.getUTCMinutes());
+}
+function render() {
+  const tb = $("tb");
+  tb.innerHTML = rows.map((r, i) =>
+    "<tr><td>" + esc(r.sfx) + "</td><td>" + esc(r.name) + "</td><td><a href=\"" + esc(r.url) + "\" target=\"_blank\" rel=\"noopener\">" + esc(r.url) + "</a></td>" +
+    "<td class=\"rem\" data-i=\"" + i + "\">" + esc(fmtRemain(r)) + "</td><td>" + esc(r.tickets || "") + "</td><td>" + esc(endVn(r)) + "</td><td class=\"t\">" + esc(r.title) + "</td></tr>").join("");
+  $("empty").style.display = rows.length ? "none" : "block";
+  $("sum").textContent = rows.length ? rows.length + " trang đang hoạt động" : "";
+  tickCells();
+}
+function tickCells() {
+  document.querySelectorAll("#tb td.rem").forEach((td) => {
+    const r = rows[+td.dataset.i]; if (!r) return;
+    const t = fmtRemain(r); if (td.textContent !== t) td.textContent = t;
+    const left = r.end == null ? Infinity : r.end - (Date.now() + r.skew);
+    td.classList.toggle("end", left <= 0);
+    td.classList.toggle("soon", left > 0 && left < 24 * 3600e3);
+  });
+}
+setInterval(tickCells, 1000);
+const byEnd = (a, b) => (a.end == null ? Infinity : a.end) - (b.end == null ? Infinity : b.end) || a.name.localeCompare(b.name);
+
+async function scan() {
+  if (scanning) return;
+  const sfx = $("sfx").value.trim().toLowerCase().split(/\s+/).map((s) => s.replace(/\//g, "")).filter(Boolean);
+  if (!sfx.length || sfx.some((s) => !/^[a-z0-9]{1,16}$/.test(s))) { setStatus("Hậu tố không hợp lệ (chỉ chữ và số)."); return; }
+  const names = allDomains();
+  const jobs = [];
+  for (const s of sfx) for (let i = 0; i < names.length; i += 12) jobs.push({ s, chunk: names.slice(i, i + 12), retry: 0 });
+  const total = names.length * sfx.length;
+  let done = 0, failed = [], idx = 0, inflight = 0;
+  rows = []; render();
+  scanning = true; ctl = new AbortController();
+  $("go").disabled = true; $("stop").disabled = false;
+  const progress = () => { $("pb").style.width = (total ? (done / total) * 100 : 0) + "%"; setStatus("Đang quét... " + done + "/" + total + " - thấy " + rows.length + " trang hoạt động"); };
+  progress();
+
+  async function run(j) {
+    try {
+      const r = await api("scan", { sfx: j.s, names: j.chunk.join(",") }, ctl.signal);
+      const skew = r.now - Date.now();
+      for (const x of r.results) rows.push({ sfx: r.sfx, name: x.name, url: x.url, title: x.title, end: x.end, approx: x.approx, tickets: x.tickets, skew });
+      const errs = r.errors || [];
+      if (errs.length && j.retry < 2) { jobs.push({ s: j.s, chunk: errs, retry: j.retry + 1 }); done += j.chunk.length - errs.length; }
+      else { done += j.chunk.length; failed = failed.concat(errs.map((n) => n + "/" + j.s)); }
+    } catch (e) {
+      if (ctl.signal.aborted) return;
+      if (e.message.startsWith("Sai khóa")) { setStatus(e.message); ctl.abort(); return; }
+      if (j.retry < 2) jobs.push({ s: j.s, chunk: j.chunk, retry: j.retry + 1 });
+      else { done += j.chunk.length; failed = failed.concat(j.chunk.map((n) => n + "/" + j.s)); }
+    }
+    rows.sort(byEnd); render(); progress();
+  }
+  async function worker() {
+    while (!ctl.signal.aborted) {
+      const j = jobs[idx];
+      if (j) { idx++; inflight++; await run(j); inflight--; }
+      else if (inflight > 0) await sleep(100);
+      else return;
+    }
+  }
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  const aborted = ctl.signal.aborted;
+  scanning = false; $("go").disabled = false; $("stop").disabled = true;
+  rows.sort(byEnd); render();
+  if (!aborted) $("pb").style.width = "100%";
+  setStatus((aborted ? "Đã dừng: " : "Xong: ") + rows.length + " trang đang hoạt động." + (failed.length ? " Không kiểm tra được " + failed.length + " mục (lỗi mạng): " + failed.slice(0, 8).join(", ") + (failed.length > 8 ? "..." : "") : ""));
+}
+$("go").onclick = scan;
+$("stop").onclick = () => { if (ctl) ctl.abort(); };
+$("sfx").addEventListener("keydown", (e) => { if (e.key === "Enter") scan(); });
+
+/* ---------- copy / CSV ---------- */
+$("cp").onclick = async () => {
+  if (!rows.length) return;
+  const text = rows.map((r) => r.url).join("\n");
+  try { await navigator.clipboard.writeText(text); setStatus("Đã copy " + rows.length + " link."); }
+  catch (e) { const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); setStatus("Đã copy " + rows.length + " link."); }
+};
+$("csv").onclick = () => {
+  if (!rows.length) { setStatus("Chưa có kết quả để lưu."); return; }
+  const q = (s) => '"' + String(s == null ? "" : s).replace(/"/g, '""') + '"';
+  const lines = ["hau_to,domain,url,con_lai,ve_con_lai,ket_thuc_gio_VN,title"].concat(rows.map((r) => [r.sfx, r.name, r.url, fmtRemain(r), r.tickets, endVn(r), r.title].map(q).join(",")));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }));
+  a.download = "ga_active.csv"; document.body.appendChild(a); a.click(); a.remove();
+};
+
+/* ---------- thêm domain mới ---------- */
+function addNew(cands) {
+  const have = new Set(allDomains()), rm = new Set(removed), add = [];
+  for (const c0 of cands) { const c = clean(c0); if (valid(c) && !rm.has(c) && !have.has(c) && !add.includes(c)) add.push(c); }
+  if (add.length) { extras = extras.concat(add); saveLists(); }
+  return add;
+}
+function showNew(title, list) {
+  $("nTitle").textContent = title;
+  $("nBody").textContent = list.length ? list.join("\n") : "(không có)";
+  $("dNew").showModal();
+}
+$("nOk").onclick = () => $("dNew").close();
+
+async function updateDomains() {
+  $("upd").disabled = true; setStatus("Đang tra soát domain trên IP " + settings.ip + " ...");
+  try {
+    const r = await api("domains", { ip: settings.ip });
+    if (r.apiCalls) addUsage(r.apiCalls);
+    const add = addNew(r.domains);
+    setStatus("[" + r.notes.join("; ") + "] " + r.domains.length + " domain .club trên IP, " + add.length + " domain MỚI. Tổng: " + allDomains().length + ". 2ip: " + usageText());
+    if (add.length) showNew("Phát hiện " + add.length + " domain mới, đã thêm vào danh sách quét:", add);
+  } catch (e) { setStatus("Không cập nhật được: " + e.message); }
+  $("upd").disabled = false;
+}
+$("upd").onclick = updateDomains;
+const usageText = () => "đã dùng " + usage() + "/" + QUOTA + " lượt tháng này, còn khoảng " + Math.max(0, QUOTA - usage());
+
+/* ---------- quản lý danh sách ---------- */
+let dnsMap = {};
+function renderMan() {
+  const all = allDomains(), q = $("mFlt").value.trim().toLowerCase(), ex = new Set(extras.map(clean));
+  const bi = new Set(BUILTIN);
+  const body = [];
+  all.forEach((d, i) => {
+    if (q && !d.includes(q)) return;
+    const st = dnsMap[d] || "";
+    body.push("<tr><td><input type=\"checkbox\" class=\"mc\" value=\"" + esc(d) + "\"></td><td>" + (i + 1) + "</td><td>" + esc(d) + "</td><td><span class=\"tag\">" + (bi.has(d) ? "Có sẵn" : "Bạn thêm") + "</span></td><td class=\"" + (st.startsWith("KHÔNG") ? "bad" : st ? "good" : "") + "\">" + esc(st) + "</td></tr>");
+  });
+  $("mTb").innerHTML = body.join("");
+  let junk = 0; const seen = new Set();
+  for (const raw of extras) { const n = clean(raw); if (!valid(n) || bi.has(n) || seen.has(n)) junk++; seen.add(n); }
+  $("mInfo").textContent = "Tổng: " + all.length + " domain | bạn thêm: " + extras.length + " (trùng/sai: " + junk + ") | đã xóa: " + removed.length + " | đang hiện: " + body.length;
+  $("mAll").checked = false;
+  refreshCount();
+}
+const checked = () => [...document.querySelectorAll(".mc:checked")].map((c) => c.value);
+$("lst").onclick = () => { renderMan(); $("dMan").showModal(); };
+$("mClose").onclick = () => $("dMan").close();
+$("mFlt").oninput = renderMan;
+$("mAll").onchange = (e) => document.querySelectorAll(".mc").forEach((c) => (c.checked = e.target.checked));
+$("mDel").onclick = () => {
+  const sel = checked();
+  if (!sel.length) { alert("Hãy tick chọn domain cần xóa."); return; }
+  if (!confirm("Xóa " + sel.length + " domain khỏi danh sách quét?\n(Có thể khôi phục bằng nút \"Khôi phục domain đã xóa\")")) return;
+  const s = new Set(sel);
+  extras = extras.filter((n) => !s.has(clean(n)));
+  removed = Array.from(new Set(removed.concat(sel)));
+  saveLists(); renderMan();
+};
+$("mDup").onclick = () => {
+  const bi = new Set(BUILTIN), seen = new Set(), keep = []; let bad = 0;
+  for (const raw of extras) { const n = clean(raw); if (valid(n) && !bi.has(n) && !seen.has(n)) { seen.add(n); keep.push(n); } else bad++; }
+  extras = keep; saveLists(); renderMan(); alert("Đã dọn " + bad + " mục trùng hoặc tên sai.");
+};
+$("mRes").onclick = () => {
+  if (!removed.length) { alert("Chưa có domain nào bị xóa."); return; }
+  if (!confirm("Khôi phục toàn bộ domain đã xóa?")) return;
+  removed = []; saveLists(); renderMan();
+};
+$("mDns").onclick = async () => {
+  const names = allDomains(); dnsMap = {}; $("mDns").disabled = true;
+  const chunks = []; for (let i = 0; i < names.length; i += 25) chunks.push(names.slice(i, i + 25));
+  let k = 0, errs = 0;
+  async function w() {
+    while (k < chunks.length) {
+      const c = chunks[k++];
+      try { const r = await api("dns", { names: c.join(",") }); r.results.forEach((x) => (dnsMap[x.name] = x.ok ? "Có DNS" : "KHÔNG tồn tại")); }
+      catch (e) { errs++; }
+      renderMan();
+    }
+  }
+  await Promise.all([w(), w(), w()]);
+  $("mDns").disabled = false;
+  if (errs) alert("Có " + errs + " lô kiểm tra bị lỗi mạng, hãy bấm kiểm tra lại.");
+};
+$("mSel").onclick = () => {
+  let n = 0;
+  document.querySelectorAll(".mc").forEach((c) => { const bad = (dnsMap[c.value] || "").startsWith("KHÔNG"); c.checked = bad; if (bad) n++; });
+  alert(n ? "Đã chọn " + n + " domain không tồn tại.\nLưu ý: lỗi mạng tạm thời cũng có thể báo sai, hãy xem lại rồi mới bấm Xóa." : "Chưa có domain nào bị báo không tồn tại (hãy bấm Kiểm tra tồn tại (DNS) trước).");
+};
+$("mPaste").onclick = () => $("dPaste").showModal();
+$("pCancel").onclick = () => $("dPaste").close();
+$("pOk").onclick = () => {
+  const found = new Set();
+  for (const m of $("pTxt").value.toLowerCase().replace(/skin\.club/g, "").matchAll(/[a-z0-9][a-z0-9-]*\.club\b/g)) found.add(clean(m[0]));
+  const add = addNew([...found]);
+  $("dPaste").close(); $("pTxt").value = ""; renderMan();
+  showNew("Tìm thấy " + found.size + " domain .club, " + add.length + " domain MỚI đã thêm:", add);
+};
+
+/* ---------- cài đặt ---------- */
+$("set").onclick = () => {
+  $("sKey").value = settings.key; $("sIp").value = settings.ip; $("sAuto").checked = settings.auto;
+  $("sUse").textContent = "Số lượt 2ip (ước tính): " + usageText() + ".";
+  $("dSet").showModal();
+};
+$("sCancel").onclick = () => $("dSet").close();
+$("sOk").onclick = () => {
+  const ip = $("sIp").value.trim();
+  settings = { key: $("sKey").value, ip: /^\d{1,3}(\.\d{1,3}){3}$/.test(ip) ? ip : settings.ip, auto: $("sAuto").checked };
+  LS.set("ga_settings", settings); $("dSet").close(); setStatus("Đã lưu cài đặt.");
+};
+
+/* ---------- khởi động ---------- */
+refreshCount(); render();
+if (settings.auto) updateDomains();
+</script>
+</body>
+</html>
