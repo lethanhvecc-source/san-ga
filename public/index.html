@@ -37,6 +37,8 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .dl table{min-width:0}
 .tag{font-size:11px;padding:1px 6px;border-radius:10px;border:1px solid var(--line);color:var(--mut)}
 .bad{color:var(--bad)}.good{color:var(--ok)}
+tr.low td{background:rgba(220,53,69,.16)}
+tr.low td.tk{color:var(--bad);font-weight:700}
 .empty{padding:22px;text-align:center;color:var(--mut)}
 </style>
 </head>
@@ -98,6 +100,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <strong>Cài đặt</strong>
   <div style="margin:10px 0" class="row"><label for="sKey" style="width:150px">Khóa truy cập</label><input id="sKey" type="password" size="28" placeholder="(để trống nếu server không đặt ACCESS_KEY)"></div>
   <div style="margin:10px 0" class="row"><label for="sIp" style="width:150px">IP tra domain</label><input id="sIp" type="text" size="20"></div>
+  <div style="margin:10px 0" class="row"><label for="sLow" style="width:150px">Tô đỏ khi vé còn dưới</label><input id="sLow" type="number" min="0" max="100" step="1" style="width:80px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:8px 10px"> <span class="mut">% tổng số vé</span></div>
   <div style="margin:10px 0" class="row"><label><input id="sAuto" type="checkbox"> Tự cập nhật domain khi mở trang</label></div>
   <div class="mut" id="sUse" style="margin:10px 0"></div>
   <div class="mut">Token 2ip.io được đặt ở phía server (biến môi trường TWOIP_TOKEN), không lưu trong trình duyệt. Số lượt ở trên chỉ đếm các lần trang này gọi.</div>
@@ -124,7 +127,7 @@ const LS = {
 };
 let extras = LS.get("ga_extras", []);
 let removed = LS.get("ga_removed", []);
-let settings = Object.assign({ key: "", ip: "72.61.191.240", auto: false }, LS.get("ga_settings", {}));
+let settings = Object.assign({ key: "", ip: "72.61.191.240", auto: false, low: 30 }, LS.get("ga_settings", {}));
 const month = () => new Date().toISOString().slice(0, 7);
 function usage() { const u = LS.get("ga_usage", null); return u && u.m === month() ? u.n : 0; }
 function addUsage(n) { LS.set("ga_usage", { m: month(), n: usage() + n }); }
@@ -172,13 +175,22 @@ function endVn(r) {
   const d = new Date(r.end + 7 * 3600e3), p = (n) => String(n).padStart(2, "0");
   return p(d.getUTCDate()) + "/" + p(d.getUTCMonth() + 1) + "/" + d.getUTCFullYear() + " " + p(d.getUTCHours()) + ":" + p(d.getUTCMinutes());
 }
+// Tỉ lệ vé còn lại (0..1) từ chuỗi "77 / 500"; null nếu không có
+function ticketRatio(t) {
+  const m = /([\d.,]+)\s*\/\s*([\d.,]+)/.exec(t || "");
+  if (!m) return null;
+  const left = parseInt(m[1].replace(/[.,]/g, ""), 10), total = parseInt(m[2].replace(/[.,]/g, ""), 10);
+  return total > 0 && !isNaN(left) ? left / total : null;
+}
+const isLow = (r) => { const q = ticketRatio(r.tickets); return q !== null && q * 100 < settings.low; };
+
 function render() {
   const tb = $("tb");
   tb.innerHTML = rows.map((r, i) =>
-    "<tr><td>" + esc(r.sfx) + "</td><td>" + esc(r.name) + "</td><td><a href=\"" + esc(r.url) + "\" target=\"_blank\" rel=\"noopener\">" + esc(r.url) + "</a></td>" +
-    "<td class=\"rem\" data-i=\"" + i + "\">" + esc(fmtRemain(r)) + "</td><td>" + esc(r.tickets || "") + "</td><td>" + esc(endVn(r)) + "</td><td class=\"t\">" + esc(r.title) + "</td></tr>").join("");
+    "<tr" + (isLow(r) ? " class=\"low\"" : "") + "><td>" + esc(r.sfx) + "</td><td>" + esc(r.name) + "</td><td><a href=\"" + esc(r.url) + "\" target=\"_blank\" rel=\"noopener\">" + esc(r.url) + "</a></td>" +
+    "<td class=\"rem\" data-i=\"" + i + "\">" + esc(fmtRemain(r)) + "</td><td class=\"tk\">" + esc(r.tickets || "") + "</td><td>" + esc(endVn(r)) + "</td><td class=\"t\">" + esc(r.title) + "</td></tr>").join("");
   $("empty").style.display = rows.length ? "none" : "block";
-  $("sum").textContent = rows.length ? rows.length + " trang đang hoạt động" : "";
+  { const low = rows.filter(isLow).length; $("sum").textContent = rows.length ? rows.length + " trang đang hoạt động" + (low ? " | " + low + " GA còn dưới " + settings.low + "% vé (tô đỏ)" : "") : ""; }
   tickCells();
 }
 function tickCells() {
@@ -362,15 +374,16 @@ $("pOk").onclick = () => {
 
 /* ---------- cài đặt ---------- */
 $("set").onclick = () => {
-  $("sKey").value = settings.key; $("sIp").value = settings.ip; $("sAuto").checked = settings.auto;
+  $("sKey").value = settings.key; $("sIp").value = settings.ip; $("sAuto").checked = settings.auto; $("sLow").value = settings.low;
   $("sUse").textContent = "Số lượt 2ip (ước tính): " + usageText() + ".";
   $("dSet").showModal();
 };
 $("sCancel").onclick = () => $("dSet").close();
 $("sOk").onclick = () => {
   const ip = $("sIp").value.trim();
-  settings = { key: $("sKey").value, ip: /^\d{1,3}(\.\d{1,3}){3}$/.test(ip) ? ip : settings.ip, auto: $("sAuto").checked };
-  LS.set("ga_settings", settings); $("dSet").close(); setStatus("Đã lưu cài đặt.");
+  const low = parseFloat($("sLow").value);
+  settings = { key: $("sKey").value, ip: /^\d{1,3}(\.\d{1,3}){3}$/.test(ip) ? ip : settings.ip, auto: $("sAuto").checked, low: isNaN(low) ? settings.low : Math.min(100, Math.max(0, low)) };
+  LS.set("ga_settings", settings); $("dSet").close(); render(); setStatus("Đã lưu cài đặt.");
 };
 
 /* ---------- khởi động ---------- */
